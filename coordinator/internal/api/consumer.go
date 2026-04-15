@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -351,6 +352,19 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 			s.registry.SetProviderIdle(provider.ID)
 			lastErr = "failed to encrypt request"
 			continue
+		}
+
+		// PoC: dump encrypted payload to file for offline decryption demo
+		if captureDir := os.Getenv("EIGENINFERENCE_CAPTURE_DIR"); captureDir != "" {
+			captureData := map[string]string{
+				"ephemeral_public_key": encrypted.EphemeralPublicKey,
+				"ciphertext":           encrypted.Ciphertext,
+			}
+			if cj, err := json.Marshal(captureData); err == nil {
+				capturePath := captureDir + "/capture_" + requestID + ".json"
+				_ = os.WriteFile(capturePath, cj, 0644)
+				s.logger.Info("PoC: encrypted payload captured", "path", capturePath, "request_id", requestID)
+			}
 		}
 
 		wireMsg := map[string]any{
